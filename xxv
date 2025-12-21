@@ -1,0 +1,369 @@
+-- // ⚙️ НАСТРОЙКИ \\ --
+local SERVER_IP = "http://155.212.173.49:5000" -- Твой IP
+local URL_ALL = SERVER_IP .. "/all"
+local PLACE_ID = 109983668079237 
+local CFG_FILE = "MoonLogs_Config.json" -- Имя файла с настройками
+
+-- // 🛠 СЕРВИСЫ \\ --
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+
+-- // 🔥 ФУНКЦИЯ ЗАПРОСА (ОБХОД) \\ --
+local httpRequest = (syn and syn.request) or (http and http.request) or http_request or (fluxus and fluxus.request) or request
+if not httpRequest then return end
+
+-- // 💾 СИСТЕМА СОХРАНЕНИЯ (CFG) \\ --
+local Settings = {
+    AutoJoin = false,
+    MinFilterStr = ""
+}
+
+local function SaveConfig()
+    if writefile then
+        writefile(CFG_FILE, HttpService:JSONEncode(Settings))
+    end
+end
+
+local function LoadConfig()
+    if isfile and isfile(CFG_FILE) then
+        local success, result = pcall(function()
+            return HttpService:JSONDecode(readfile(CFG_FILE))
+        end)
+        if success and result then
+            Settings = result
+        end
+    end
+end
+
+-- Загружаем настройки при старте
+LoadConfig()
+
+-- // 🧮 ПАРСЕР ЧИСЕЛ \\ --
+local function ParseValue(str)
+    if not str or str == "" then return 0 end
+    str = str:lower()
+    local num = tonumber(str:match("[%d%.]+")) or 0
+    if str:find("b") then num = num * 1000000000
+    elseif str:find("m") then num = num * 1000000
+    elseif str:find("k") then num = num * 1000 end
+    return num
+end
+
+local currentMinFilter = ParseValue(Settings.MinFilterStr)
+
+-- // 🚫 ANTI-ERROR (СКРЫВАЕМ ОШИБКИ ТЕЛЕПОРТА) \\ --
+-- Это убирает серую табличку "Teleport Failed" и позволяет спамить дальше
+task.spawn(function()
+    GuiService.ErrorMessageChanged:Connect(function()
+        GuiService:ClearError()
+    end)
+    
+    TeleportService.TeleportInitFailed:Connect(function()
+        GuiService:ClearError()
+    end)
+end)
+
+-- // 🚀 SPAM TELEPORT FUNCTION \\ --
+local isTeleporting = false
+local function SpamTeleport(jobId)
+    if isTeleporting then return end
+    isTeleporting = true
+    
+    -- Запускаем бесконечный спам в отдельном потоке
+    task.spawn(function()
+        while true do
+            -- Пытаемся телепортироваться
+            TeleportService:TeleportToPlaceInstance(PLACE_ID, jobId, Player)
+            
+            -- Ждем совсем чуть-чуть и пробуем снова (SPAM MODE)
+            task.wait(0.15) 
+        end
+    end)
+end
+
+-- // 🎨 GUI \\ --
+if game.CoreGui:FindFirstChild("MoonLogsMobile") then game.CoreGui.MoonLogsMobile:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MoonLogsMobile"
+if syn or getgenv then ScreenGui.Parent = CoreGui else ScreenGui.Parent = Player:WaitForChild("PlayerGui") end
+
+-- КНОПКА ОТКРЫТИЯ
+local ToggleBtn = Instance.new("ImageButton")
+ToggleBtn.Name = "Toggle"
+ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
+ToggleBtn.Position = UDim2.new(0, 20, 0.4, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ToggleBtn.Image = "rbxassetid://6031068420"
+ToggleBtn.ImageColor3 = Color3.fromRGB(255, 60, 60)
+ToggleBtn.Parent = ScreenGui
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(1, 0)
+ToggleCorner.Parent = ToggleBtn
+local ToggleStroke = Instance.new("UIStroke")
+ToggleStroke.Color = Color3.fromRGB(255, 60, 60)
+ToggleStroke.Thickness = 2
+ToggleStroke.Parent = ToggleBtn
+
+-- ПАНЕЛЬ
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainPanel"
+MainFrame.Size = UDim2.new(0, 0, 0, 0)
+MainFrame.Position = UDim2.new(0.5, -160, 0.5, -125)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 15)
+MainCorner.Parent = MainFrame
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(255, 60, 60)
+MainStroke.Thickness = 2
+MainStroke.Transparency = 0.5
+MainStroke.Parent = MainFrame
+
+-- Контейнер
+local Container = Instance.new("Frame")
+Container.Size = UDim2.new(1, 0, 1, 0)
+Container.BackgroundTransparency = 1
+Container.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Text = "MOON LOGS 🌙"
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 18
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundTransparency = 1
+Title.Size = UDim2.new(1, -20, 0, 40)
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Container
+
+local StatusLbl = Instance.new("TextLabel")
+StatusLbl.Text = "..."
+StatusLbl.Font = Enum.Font.Gotham
+StatusLbl.TextSize = 11
+StatusLbl.TextColor3 = Color3.fromRGB(150, 150, 150)
+StatusLbl.BackgroundTransparency = 1
+StatusLbl.Size = UDim2.new(0, 80, 0, 20)
+StatusLbl.Position = UDim2.new(1, -95, 0, 10)
+StatusLbl.TextXAlignment = Enum.TextXAlignment.Right
+StatusLbl.Parent = Container
+
+-- КНОПКА AUTO
+local AutoBtn = Instance.new("TextButton")
+AutoBtn.Size = UDim2.new(0, 80, 0, 25)
+AutoBtn.Position = UDim2.new(1, -90, 0, 40)
+AutoBtn.Font = Enum.Font.GothamBold
+AutoBtn.TextSize = 11
+AutoBtn.Parent = Container
+local AutoCorner = Instance.new("UICorner")
+AutoCorner.CornerRadius = UDim.new(0, 6)
+AutoCorner.Parent = AutoBtn
+
+-- Обновление вида кнопки Auto при старте
+if Settings.AutoJoin then
+    AutoBtn.Text = "AUTO: ON"
+    AutoBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+    AutoBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+else
+    AutoBtn.Text = "AUTO: OFF"
+    AutoBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    AutoBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+end
+
+-- ПОЛЕ ФИЛЬТРА
+local FilterBox = Instance.new("TextBox")
+FilterBox.PlaceholderText = "Min: 0"
+FilterBox.Text = Settings.MinFilterStr -- Восстанавливаем текст из конфига
+FilterBox.Size = UDim2.new(0, 80, 0, 25)
+FilterBox.Position = UDim2.new(1, -180, 0, 40)
+FilterBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+FilterBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+FilterBox.Font = Enum.Font.GothamBold
+FilterBox.TextSize = 11
+FilterBox.Parent = Container
+local FiltCorner = Instance.new("UICorner")
+FiltCorner.CornerRadius = UDim.new(0, 6)
+FiltCorner.Parent = FilterBox
+
+-- Скролл
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -20, 1, -80)
+Scroll.Position = UDim2.new(0, 10, 0, 75)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 2
+Scroll.Parent = Container
+local UIList = Instance.new("UIListLayout")
+UIList.Padding = UDim.new(0, 8)
+UIList.SortOrder = Enum.SortOrder.LayoutOrder
+UIList.Parent = Scroll
+
+-- // ЛОГИКА UI И СОХРАНЕНИЯ \\ --
+
+local isOpen = false
+local fullSize = UDim2.new(0, 320, 0, 280)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+    if isOpen then
+        MainFrame.Visible = true
+        TweenService:Create(MainFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = fullSize}):Play()
+    else
+        MainFrame:TweenSize(UDim2.new(0, 0, 0, 0), "In", "Quad", 0.3, true, function()
+            MainFrame.Visible = false
+        end)
+    end
+end)
+
+-- Сохраняем фильтр при изменении
+FilterBox.FocusLost:Connect(function()
+    Settings.MinFilterStr = FilterBox.Text
+    currentMinFilter = ParseValue(FilterBox.Text)
+    SaveConfig() -- Сохраняем в файл
+end)
+
+-- Переключение авто-джойна
+AutoBtn.MouseButton1Click:Connect(function()
+    Settings.AutoJoin = not Settings.AutoJoin
+    if Settings.AutoJoin then
+        AutoBtn.Text = "AUTO: ON"
+        AutoBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+        AutoBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    else
+        AutoBtn.Text = "AUTO: OFF"
+        AutoBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        AutoBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+    end
+    SaveConfig() -- Сохраняем в файл
+end)
+
+-- Драг (перетаскивание)
+local dragging, dragInput, dragStart, startPos
+local function update(input)
+    local delta = input.Position - dragStart
+    MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input) if input == dragInput and dragging then update(input) end end)
+
+local function CreateCard(data, i)
+    local Card = Instance.new("Frame")
+    Card.Size = UDim2.new(1, 0, 0, 50)
+    Card.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    Card.LayoutOrder = i
+    Card.Parent = Scroll
+    
+    local CCorner = Instance.new("UICorner")
+    CCorner.CornerRadius = UDim.new(0, 8)
+    CCorner.Parent = Card
+    
+    local NameLbl = Instance.new("TextLabel")
+    NameLbl.Text = data.item or "?"
+    NameLbl.Font = Enum.Font.GothamBold
+    NameLbl.TextSize = 14
+    NameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameLbl.BackgroundTransparency = 1
+    NameLbl.Position = UDim2.new(0, 10, 0, 8)
+    NameLbl.Size = UDim2.new(0, 180, 0, 15)
+    NameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    NameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    NameLbl.Parent = Card
+    
+    local PriceLbl = Instance.new("TextLabel")
+    PriceLbl.Text = data.price or "N/A"
+    PriceLbl.Font = Enum.Font.Gotham
+    PriceLbl.TextSize = 12
+    PriceLbl.TextColor3 = Color3.fromRGB(0, 255, 100)
+    PriceLbl.BackgroundTransparency = 1
+    PriceLbl.Position = UDim2.new(0, 10, 0, 25)
+    PriceLbl.Size = UDim2.new(0, 180, 0, 15)
+    PriceLbl.TextXAlignment = Enum.TextXAlignment.Left
+    PriceLbl.Parent = Card
+    
+    local Join = Instance.new("TextButton")
+    Join.Text = "JOIN"
+    Join.Font = Enum.Font.GothamBlack
+    Join.TextSize = 11
+    Join.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+    Join.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Join.Size = UDim2.new(0, 70, 0, 30)
+    Join.Position = UDim2.new(1, -80, 0, 10)
+    Join.Parent = Card
+    local JCorner = Instance.new("UICorner")
+    JCorner.CornerRadius = UDim.new(0, 6)
+    JCorner.Parent = Join
+    
+    Join.MouseButton1Click:Connect(function()
+        if data.job_id then
+            SpamTeleport(data.job_id) -- ИСПОЛЬЗУЕМ СПАМ
+        end
+    end)
+end
+
+-- // ГЛАВНЫЙ ЦИКЛ \\ --
+local lastJobId = ""
+
+task.spawn(function()
+    while true do
+        task.wait(0.5) -- Проверка каждые 0.5 сек (Быстро)
+        
+        local success, result = pcall(function()
+            return httpRequest({Url = URL_ALL, Method = "GET"})
+        end)
+        
+        if success and result and result.Body then
+            local logs = HttpService:JSONDecode(result.Body)
+            StatusLbl.Text = "Online ✅"
+            StatusLbl.TextColor3 = Color3.fromRGB(0, 255, 0)
+            
+            if logs and #logs > 0 then
+                local newest = logs[1]
+                
+                -- АВТО ВХОД С ФИЛЬТРОМ
+                if Settings.AutoJoin and newest.job_id ~= lastJobId and newest.job_id ~= "Not Found" then
+                    local priceVal = ParseValue(newest.price)
+                    if priceVal >= currentMinFilter then
+                        lastJobId = newest.job_id
+                        print("⚡ AUTO JOIN SPAM START: " .. newest.item)
+                        SpamTeleport(newest.job_id) -- ЖЕСТКИЙ СПАМ
+                    else
+                        lastJobId = newest.job_id -- Пропускаем, чтобы не спамило в консоль
+                    end
+                end
+                
+                -- ОТРИСОВКА (Только если открыто)
+                if isOpen then
+                    for _, v in pairs(Scroll:GetChildren()) do if v:IsA("Frame") then v:Destroy() end end
+                    for i, log in ipairs(logs) do CreateCard(log, i) end
+                    Scroll.CanvasSize = UDim2.new(0, 0, 0, #logs * 58)
+                end
+            end
+        else
+            StatusLbl.Text = "Error ❌"
+            StatusLbl.TextColor3 = Color3.fromRGB(255, 0, 0)
+        end
+    end
+end)
