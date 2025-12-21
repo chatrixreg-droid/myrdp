@@ -1,7 +1,7 @@
 -- // ⚙️ НАСТРОЙКИ \\ --
 local SERVER_IP = "http://155.212.173.49:5000" -- Твой IP
-local URL_ALL = SERVER_IP .. "/last"
-local PLACE_ID = 109983668079237 -- ID Плейса
+local URL_ALL = SERVER_IP .. "/all"
+local PLACE_ID = 109983668079237 - ID Плейса
 
 -- // 🛠 СЕРВИСЫ \\ --
 local HttpService = game:GetService("HttpService")
