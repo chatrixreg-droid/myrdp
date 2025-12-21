@@ -1,0 +1,260 @@
+-- // ⚙️ НАСТРОЙКИ \\ --
+local SERVER_IP = "http://155.212.173.49:5000" -- Твой IP
+local URL_ALL = SERVER_IP .. "/all"
+local PLACE_ID = 109983668079237 -- ID Плейса
+
+-- // 🛠 СЕРВИСЫ \\ --
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Player = Players.LocalPlayer
+
+-- // 🎨 СОЗДАНИЕ GUI \\ --
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MoonLogsMobile"
+-- Защита от детекта (если эксплойт) или в PlayerGui (если тест)
+if syn or getgenv then 
+    ScreenGui.Parent = CoreGui 
+else 
+    ScreenGui.Parent = Player:WaitForChild("PlayerGui") 
+end
+
+-- 1. КНОПКА ОТКРЫТИЯ/ЗАКРЫТИЯ (Маленькая сбоку)
+local ToggleBtn = Instance.new("ImageButton")
+ToggleBtn.Name = "Toggle"
+ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
+ToggleBtn.Position = UDim2.new(0, 20, 0.4, 0) -- Слева по центру
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ToggleBtn.Image = "rbxassetid://6031068420" -- Иконка Луны (или похожая)
+ToggleBtn.ImageColor3 = Color3.fromRGB(255, 60, 60)
+ToggleBtn.Parent = ScreenGui
+
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(1, 0) -- Круглая
+ToggleCorner.Parent = ToggleBtn
+
+local ToggleStroke = Instance.new("UIStroke")
+ToggleStroke.Color = Color3.fromRGB(255, 60, 60)
+ToggleStroke.Thickness = 2
+ToggleStroke.Parent = ToggleBtn
+
+-- 2. ГЛАВНАЯ ПАНЕЛЬ
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainPanel"
+MainFrame.Size = UDim2.new(0, 320, 0, 250) -- Компактный размер для телефона
+MainFrame.Position = UDim2.new(0.5, -160, 0.5, -125) -- По центру
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false -- Скрыта по умолчанию
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 15)
+MainCorner.Parent = MainFrame
+
+-- Неоновая обводка
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(255, 60, 60)
+MainStroke.Thickness = 2
+MainStroke.Transparency = 0.5
+MainStroke.Parent = MainFrame
+
+-- Заголовок
+local Title = Instance.new("TextLabel")
+Title.Text = "MOON LOGS 🌙"
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 18
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundTransparency = 1
+Title.Size = UDim2.new(1, -20, 0, 40)
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+-- Кнопка AUTO JOIN (Внутри панели)
+local AutoBtn = Instance.new("TextButton")
+AutoBtn.Text = "AUTO: OFF"
+AutoBtn.Size = UDim2.new(0, 90, 0, 25)
+AutoBtn.Position = UDim2.new(1, -100, 0, 8)
+AutoBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+AutoBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+AutoBtn.Font = Enum.Font.GothamBold
+AutoBtn.TextSize = 12
+AutoBtn.Parent = MainFrame
+
+local AutoCorner = Instance.new("UICorner")
+AutoCorner.CornerRadius = UDim.new(0, 6)
+AutoCorner.Parent = AutoBtn
+
+-- Список (Скролл)
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -20, 1, -50)
+Scroll.Position = UDim2.new(0, 10, 0, 45)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 2
+Scroll.Parent = MainFrame
+
+local UIList = Instance.new("UIListLayout")
+UIList.Padding = UDim.new(0, 8)
+UIList.SortOrder = Enum.SortOrder.LayoutOrder
+UIList.Parent = Scroll
+
+-- // 🎬 АНИМАЦИИ И ЛОГИКА ИНТЕРФЕЙСА \\ --
+
+local isOpen = false
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+    if isOpen then
+        MainFrame.Visible = true
+        MainFrame.Size = UDim2.new(0, 320, 0, 0)
+        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Size = UDim2.new(0, 320, 0, 250)}):Play()
+        TweenService:Create(MainStroke, TweenInfo.new(0.3), {Transparency = 0}):Play()
+    else
+        local tween = TweenService:Create(MainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Size = UDim2.new(0, 320, 0, 0)})
+        tween:Play()
+        tween.Completed:Connect(function()
+            MainFrame.Visible = false
+        end)
+    end
+end)
+
+-- Драг (перетаскивание) для ПК и Телефонов
+local dragging, dragInput, dragStart, startPos
+local function update(input)
+    local delta = input.Position - dragStart
+    MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then update(input) end
+end)
+
+-- // 🧠 ЛОГИКА СКРИПТА \\ --
+
+local isAutoJoin = false
+local lastJobId = ""
+
+AutoBtn.MouseButton1Click:Connect(function()
+    isAutoJoin = not isAutoJoin
+    if isAutoJoin then
+        AutoBtn.Text = "AUTO: ON"
+        AutoBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 0)
+        AutoBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    else
+        AutoBtn.Text = "AUTO: OFF"
+        AutoBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        AutoBtn.TextColor3 = Color3.fromRGB(150, 150, 150)
+    end
+end)
+
+-- Функция создания карточки (оптимизирована под мобилки)
+local function CreateCard(data, i)
+    local Card = Instance.new("Frame")
+    Card.Size = UDim2.new(1, 0, 0, 50)
+    Card.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    Card.LayoutOrder = i
+    Card.Parent = Scroll
+    
+    local CCorner = Instance.new("UICorner")
+    CCorner.CornerRadius = UDim.new(0, 8)
+    CCorner.Parent = Card
+    
+    -- Имя предмета
+    local NameLbl = Instance.new("TextLabel")
+    NameLbl.Text = data.item or "?"
+    NameLbl.Font = Enum.Font.GothamBold
+    NameLbl.TextSize = 14
+    NameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameLbl.BackgroundTransparency = 1
+    NameLbl.Position = UDim2.new(0, 10, 0, 8)
+    NameLbl.Size = UDim2.new(0, 180, 0, 15)
+    NameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    NameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    NameLbl.Parent = Card
+    
+    -- Цена
+    local PriceLbl = Instance.new("TextLabel")
+    PriceLbl.Text = data.price or "N/A"
+    PriceLbl.Font = Enum.Font.Gotham
+    PriceLbl.TextSize = 12
+    PriceLbl.TextColor3 = Color3.fromRGB(0, 255, 100)
+    PriceLbl.BackgroundTransparency = 1
+    PriceLbl.Position = UDim2.new(0, 10, 0, 25)
+    PriceLbl.Size = UDim2.new(0, 180, 0, 15)
+    PriceLbl.TextXAlignment = Enum.TextXAlignment.Left
+    PriceLbl.Parent = Card
+    
+    -- Кнопка JOIN
+    local Join = Instance.new("TextButton")
+    Join.Text = "JOIN"
+    Join.Font = Enum.Font.GothamBlack
+    Join.TextSize = 11
+    Join.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+    Join.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Join.Size = UDim2.new(0, 70, 0, 30)
+    Join.Position = UDim2.new(1, -80, 0, 10)
+    Join.Parent = Card
+    
+    local JCorner = Instance.new("UICorner")
+    JCorner.CornerRadius = UDim.new(0, 6)
+    JCorner.Parent = Join
+    
+    Join.MouseButton1Click:Connect(function()
+        if data.job_id then
+            Join.Text = "..."
+            TeleportService:TeleportToPlaceInstance(PLACE_ID, data.job_id, Player)
+        end
+    end)
+end
+
+-- Основной цикл
+task.spawn(function()
+    while true do
+        task.wait(0.5) -- Быстрая проверка
+        
+        pcall(function()
+            local response = HttpService:GetAsync(URL_ALL)
+            local logs = HttpService:JSONDecode(response)
+            
+            if logs and #logs > 0 then
+                -- Логика Auto Join
+                local newest = logs[1]
+                if isAutoJoin and newest.job_id ~= lastJobId and newest.job_id ~= "Not Found" then
+                    lastJobId = newest.job_id
+                    TeleportService:TeleportToPlaceInstance(PLACE_ID, newest.job_id, Player)
+                end
+                
+                -- Обновление UI (только если панель открыта, чтобы не лагало)
+                if isOpen then
+                    for _, v in pairs(Scroll:GetChildren()) do
+                        if v:IsA("Frame") then v:Destroy() end
+                    end
+                    for i, log in ipairs(logs) do
+                        CreateCard(log, i)
+                    end
+                    Scroll.CanvasSize = UDim2.new(0, 0, 0, #logs * 58)
+                end
+            end
+        end)
+    end
+end)
